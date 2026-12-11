@@ -2,6 +2,35 @@
 
 바꾸고 싶은 것을 적어 두는 React SPA입니다. 목록·상세·등록·수정·삭제 데이터는 모두 Supabase에 저장됩니다.
 
+- **배포 URL**: https://changeweb.vercel.app
+- **GitHub 저장소**: https://github.com/jiyou16/changeweb
+- **배포 사이트 CRUD 동작 증빙**: [아래 테스트 시나리오와 스크린샷](#배포-사이트-crud-테스트)
+
+## 배포 사이트 CRUD 테스트
+
+2026-12-11에 https://changeweb.vercel.app 에서 실제 Supabase 데이터로 실행한 결과입니다. 로그인 없이 같은 순서로 따라 해 볼 수 있습니다.
+
+| # | 동작 | 따라 하기 | 기대 결과 | Supabase 응답 | 결과 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 목록 조회 (Read) | [`/items`](https://changeweb.vercel.app/items) 접속 | 저장된 글 목록이 나온다 | `GET 200` | ✅ |
+| 2 | 등록 (Create) | `/items/new`에서 제목·내용 입력 → **저장** | 상세로 이동하고 "기록을 저장했어요." 알림 | `POST 201` | ✅ |
+| 3 | 상세 조회 (Read) | 등록된 글 주소(이번 테스트는 `/items/6`)를 직접 열기 | 404 없이 같은 글이 나온다 | `GET 200` | ✅ |
+| 4 | 수정 (Update) | **수정** → 제목 변경 → **수정 저장** | 바뀐 제목과 "기록을 수정했어요." 알림 | `PATCH 200` | ✅ |
+| 5 | 삭제 (Delete) | **삭제** → 확인 | 목록으로 이동, 글이 사라지고 "기록을 삭제했어요." 알림 | `DELETE 200` | ✅ |
+| 6 | 삭제 확인 | 지운 글 주소(이번 테스트는 `/items/6`)를 다시 열기 | Not Found 화면이 나온다 | `GET 200` (0건) | ✅ |
+
+| 1. 목록 조회 | 2. 등록 |
+| --- | --- |
+| ![목록에 글 3개가 보이는 화면](docs/crud/1-list.png) | ![새 글의 상세 화면과 저장 알림](docs/crud/2-create.png) |
+
+| 3. 상세 조회 (주소로 직접 접속) | 4. 수정 |
+| --- | --- |
+| ![주소를 직접 열어 본 상세 화면](docs/crud/3-detail.png) | ![제목이 바뀐 상세 화면과 수정 알림](docs/crud/4-update.png) |
+
+| 5. 삭제 | 6. 삭제된 글 주소 |
+| --- | --- |
+| ![글이 사라진 목록 화면과 삭제 알림](docs/crud/5-delete.png) | ![페이지를 찾을 수 없다는 화면](docs/crud/6-not-found.png) |
+
 ## 기술 스택
 
 React 19 · React Router 8 · Vite 8 · Supabase(Postgres) · Vercel
