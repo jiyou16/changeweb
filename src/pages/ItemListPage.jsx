@@ -13,6 +13,12 @@ const ALL = '전체'
 
 export default function ItemListPage() {
   const { items, loading, error, reload } = useItems()
+
+  // [상태 변화 ①] 필터 클릭 → filter 변경 → 목록이 걸러진다
+  // 트리거: OptionGroup의 버튼 클릭 → onChange={setFilter}
+  // 다시 그려지는 곳: ItemListPage → visibleItems를 다시 계산 → ItemList가 새 items를 props로 받는다.
+  // 이유: filter가 이 컴포넌트의 state라서, 바뀌면 이 컴포넌트와 그 자식이 다시 렌더링된다.
+  //       useItems의 useEffect는 의존성(reloadCount)이 그대로라 다시 실행되지 않는다. 즉 서버 요청은 없다.
   const [filter, setFilter] = useState(ALL)
 
   // 걸러진 목록은 items와 filter로 계산할 수 있으니 state로 따로 두지 않는다.

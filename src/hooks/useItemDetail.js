@@ -8,6 +8,8 @@ export function useItemDetail(id) {
   const [error, setError] = useState(null)
   const [reloadCount, setReloadCount] = useState(0)
 
+  // [흐름 3] 첫 렌더링(loading=true)이 화면에 나온 뒤 useEffect가 실행되어 서버에 요청한다.
+  //   응답이 오면 setItem, setLoading(false)로 state가 바뀌고 → 이 훅을 쓰는 페이지가 다시 렌더링된다.
   useEffect(() => {
     let ignore = false // id가 바뀐 뒤 늦게 도착한 이전 응답을 버린다
 

@@ -9,6 +9,7 @@ import { deleteItem } from '../lib/items.js'
 import NotFoundPage from './NotFoundPage.jsx'
 
 export default function ItemDetailPage() {
+  // [흐름 2] useParams로 주소의 id를 꺼내 커스텀 훅에 넘긴다. /items/3 이면 id는 '3'(문자열)이다.
   const { id } = useParams()
   const navigate = useNavigate()
   const { showToast } = useOutletContext()
@@ -30,6 +31,9 @@ export default function ItemDetailPage() {
     }
   }
 
+  // [흐름 4] 훅이 준 상태에 따라 화면이 정해진다. 상태가 바뀔 때마다 이 함수가 처음부터 다시 실행된다.
+  //   첫 렌더링: loading=true → Loading
+  //   응답 도착: error가 있으면 ErrorState / item이 null이면 NotFoundPage / 있으면 아래의 상세 내용
   if (loading) return <Loading />
   if (error) return <ErrorState error={error} onRetry={reload} />
   if (!item) return <NotFoundPage />

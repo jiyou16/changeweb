@@ -82,17 +82,63 @@ state는 **그 값을 쓰는 컴포넌트들의 가장 가까운 공통 부모**
 
 ### 로딩 / 성공 / 실패 / 빈 상태
 
-`loading`이면 `Loading` → `error`가 있으면 `ErrorState`(다시 시도 버튼) → 데이터가 없으면 `EmptyState` → 아니면 내용.
+`loading`이면 `Loading` → `error`가 있으면 `ErrorState`(다시 시도 버튼) → 목록이 비었으면 `EmptyState`(상세·수정은 `NotFoundPage`) → 아니면 내용.
 
-### 이벤트 → 상태 → 렌더링
+### 상태가 바뀌는 주요 지점 3곳
 
-1. 필터 클릭 → `filter` 변경 → 목록이 걸러진다.
-2. 글자 입력 → `values` 변경 → 아래 미리보기가 바로 바뀐다.
-3. 저장 성공 → `toast` 변경 → 알림이 떴다가 3초 뒤 사라진다.
+React는 state가 바뀌면 **그 state를 가진 컴포넌트와 자식들**을 다시 렌더링한다.
 
-### 한 번에 이어 보기: 기록을 수정할 때
+| | 이벤트 | 바뀌는 state와 위치 | 다시 그려지는 것 | 이유 |
+| --- | --- | --- | --- | --- |
+| ① | 분류 필터 클릭 | `filter` — [`src/pages/ItemListPage.jsx` 22행](src/pages/ItemListPage.jsx#L22) | `ItemListPage` → `ItemList` | 렌더링 때 `visibleItems`를 새 `filter`로 다시 계산해 props로 넘긴다. `useEffect`의 의존성은 그대로라 서버 요청은 없다. |
+| ② | 폼에 글자 입력 | `values`, `errors` — [`src/components/ItemForm.jsx` 27행](src/components/ItemForm.jsx#L27) | `ItemForm` → `Input`, 미리보기 `ItemCard` | 입력칸과 미리보기가 같은 `values`를 읽는다. 그 칸의 에러 문구도 사라진다. |
+| ③ | 저장·수정·삭제 성공 | `toast` — [`src/components/Layout.jsx` 14행](src/components/Layout.jsx#L14) | `Layout` → `Toast` | `Toast`가 새 `message`를 받아 알림을 그린다. 3초 뒤 `toast`가 빈 값이 되면 한 번 더 렌더링되어 사라진다. |
 
-`/items/3/edit` 접속 → **라우팅**이 `ItemEditPage`를 고름 → **컴포넌트**가 `useItemDetail('3')` 호출 → **상태** `loading`이 끝나고 `item`이 채워짐 → `ItemForm`에 props로 전달 → **이벤트** 저장 클릭 → Supabase 수정 요청 → 상세로 이동하고 `toast` 변경 → **렌더링** 바뀐 내용과 알림 표시
+코드에서는 `[상태 변화 ①]`처럼 검색하면 같은 설명이 주석으로 있다.
+
+### 라우팅에서 화면까지: `/items/3`을 열었을 때
+
+```mermaid
+flowchart TD
+  A["주소 /items/3"] --> B["BrowserRouter: 현재 주소를 알려 줌"]
+  B --> C{"Routes: 맞는 Route 찾기"}
+  C -- "맞는 주소 없음" --> N["NotFoundPage"]
+  C -- "items/:id" --> D["Layout의 Outlet 자리에 ItemDetailPage"]
+  D --> E["useParams: id = '3'"]
+  E --> F["useItemDetail('3')"]
+  F --> G["첫 렌더링: loading = true, Loading 표시"]
+  G --> H["useEffect 실행: getItem('3')으로 Supabase 요청"]
+  H --> I{"응답: state 변경 후 다시 렌더링"}
+  I -- "실패: error" --> J["ErrorState + 다시 시도"]
+  I -- "없는 글: item = null" --> N
+  I -- "성공: item" --> K["상세 내용"]
+  J -- "다시 시도 클릭: reloadCount 변경" --> H
+```
+
+1. **라우팅** — [`src/App.jsx` 22행](src/App.jsx#L22): 주소가 `items/:id`와 맞아 `ItemDetailPage`가 선택된다.
+2. **컴포넌트** — [`src/pages/ItemDetailPage.jsx` 13행](src/pages/ItemDetailPage.jsx#L13): `useParams()`로 `id`를 꺼내 `useItemDetail(id)`에 넘긴다.
+3. **useEffect** — [`src/hooks/useItemDetail.js` 13행](src/hooks/useItemDetail.js#L13): 첫 렌더링 뒤 실행되어 데이터를 요청하고, 응답이 오면 state를 바꾼다. 주소의 `id`가 바뀌면 의존성 `[id, reloadCount]` 때문에 다시 실행된다.
+4. **렌더링** — [`src/pages/ItemDetailPage.jsx` 37행](src/pages/ItemDetailPage.jsx#L37): `loading` → `error` → `item` 순서로 확인해 보여 줄 화면을 고른다.
+
+코드에서는 `[흐름 1]`처럼 검색하면 된다.
+
+## 백엔드: Supabase를 고른 이유
+
+| 기준 | Supabase | Firebase(Firestore) | 이 프로젝트의 판단 |
+| --- | --- | --- | --- |
+| 데이터 형태 | 표(Postgres) | 문서(NoSQL) | 모든 기록의 항목이 제목·분류·내용으로 같아 표가 잘 맞는다 |
+| 값 검사 | 테이블에 글자 수·허용 분류를 `check`로 지정 | 보안 규칙에 조건을 작성 | SQL 한 파일([`schema.sql`](supabase/schema.sql))에 구조·검사·권한을 모두 적을 수 있다 |
+| 요청 실패 | 결과로 `error`가 온다 | 오프라인에서는 쓰기가 연결될 때까지 대기한다 | 실패를 바로 화면에 보여 줘야 하는 과제라 Supabase가 단순하다 |
+| 비용 | 무료 요금제 | 무료 요금제 | 둘 다 충분하다. 단, Supabase는 한동안 안 쓰면 프로젝트가 멈출 수 있다 |
+
+### 연동하면서 어려웠던 점과 해결
+
+| 문제 | 원인 | 해결 |
+| --- | --- | --- |
+| 요청이 실패해도 `try/catch`에 안 걸린다 | supabase-js는 예외를 던지지 않고 `{ error }`를 돌려준다 | [`src/lib/items.js`](src/lib/items.js)의 `run()`에서 `error`가 있으면 던지게 했다 |
+| 권한이 없거나 이미 지운 글인데 삭제가 성공처럼 보일 수 있다 | 지워진 행이 0개여도 에러가 아니다 | `.select().single()`을 붙여 0개면 에러가 되게 했다 |
+| Connect 화면의 환경변수 이름이 이 앱과 달랐다 | 기본 예시가 Next.js용 `NEXT_PUBLIC_`이었다 | Vite는 `VITE_`로 시작하는 값만 읽으므로 이름을 바꿨다. 빠뜨리면 [`vite.config.js`](vite.config.js)에서 빌드가 멈춘다 |
+| 연결이 끊기면 에러가 약 7초 뒤에 나온다 | supabase-js가 조회를 자동으로 여러 번 다시 시도한다 | 그동안 `Loading`을 보여 주고, 끝내 실패하면 `ErrorState`와 다시 시도 버튼을 보여 준다 |
 
 ## 알아 둘 점
 

@@ -19,6 +19,11 @@ export default function ItemForm({ initialValues = EMPTY, submitLabel, cancelTo,
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(null)
 
+  // [상태 변화 ②] 글자 입력 → values 변경 → 입력칸과 미리보기가 바로 바뀐다
+  // 트리거: Input의 onChange → change('title', 입력값) → setValues
+  // 다시 그려지는 곳: ItemForm → Input은 새 value를, 미리보기 ItemCard는 새 item을 props로 받는다.
+  // 이유: 입력칸과 미리보기가 같은 values를 읽는다. state가 ItemForm에 있어 바깥 페이지는 다시 그려지지 않는다.
+  //       setErrors로 그 칸의 에러도 지워져서, 빨간 에러 문구가 화면에서 사라진다.
   function change(name, value) {
     setValues({ ...values, [name]: value })
     setErrors({ ...errors, [name]: undefined }) // 고치기 시작하면 그 칸의 에러를 지운다
